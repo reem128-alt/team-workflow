@@ -1,0 +1,20 @@
+import { IsString, IsNotEmpty, IsUUID } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class CreateBoardDto {
+  @ApiProperty({
+    description: 'UUID of the workspace',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  workspaceId: string;
+
+  @ApiProperty({
+    description: 'Name of the board',
+    example: 'Sprint Board',
+  })
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+}

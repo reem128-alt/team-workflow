@@ -1,0 +1,136 @@
+// Permission constants for the application
+export const PERMISSIONS = {
+  // Workspace permissions
+  WORKSPACE_READ: 'read:workspace',
+  WORKSPACE_WRITE: 'write:workspace',
+  WORKSPACE_DELETE: 'delete:workspace',
+  WORKSPACE_MANAGE_MEMBERS: 'manage_members:workspace',
+  WORKSPACE_MANAGE_ROLES: 'manage_roles:workspace',
+
+  // Board permissions
+  BOARD_READ: 'read:board',
+  BOARD_WRITE: 'write:board',
+  BOARD_DELETE: 'delete:board',
+
+  // Task permissions
+  TASK_READ: 'read:task',
+  TASK_WRITE: 'write:task',
+  TASK_DELETE: 'delete:task',
+  TASK_ASSIGN: 'assign:task',
+
+  // User permissions
+  USER_READ: 'read:user',
+  USER_WRITE: 'write:user',
+  USER_DELETE: 'delete:user',
+
+  // Comment permissions
+  COMMENT_READ: 'read:comment',
+  COMMENT_WRITE: 'write:comment',
+  COMMENT_DELETE: 'delete:comment',
+
+  // Automation permissions
+  AUTOMATION_READ: 'read:automation',
+  AUTOMATION_WRITE: 'write:automation',
+  AUTOMATION_DELETE: 'delete:automation',
+
+  // Activity Log permissions
+  ACTIVITY_LOG_READ: 'read:activity_log',
+
+  // Invitation permissions
+  INVITATION_READ: 'read:invitation',
+  INVITATION_WRITE: 'write:invitation',
+  INVITATION_DELETE: 'delete:invitation',
+
+  // Plan permissions
+  PLAN_READ: 'read:plan',
+  PLAN_WRITE: 'write:plan',
+  PLAN_DELETE: 'delete:plan',
+
+  // Role permissions
+  ROLE_READ: 'read:role',
+  ROLE_WRITE: 'write:role',
+  ROLE_DELETE: 'delete:role',
+
+  // Owner permissions (for resource ownership)
+  OWNER_RESOURCE: 'owner:resource',
+  // Wildcard permissions
+  ALL_READ: 'read:*',
+  ALL_WRITE: 'write:*',
+  ALL_DELETE: 'delete:*',
+  ALL_MANAGE: '*:*',
+} as const;
+
+// Permission groups for common role types
+export const ROLE_PERMISSIONS = {
+  OWNER: [
+    PERMISSIONS.WORKSPACE_READ,
+    PERMISSIONS.WORKSPACE_WRITE,
+    PERMISSIONS.WORKSPACE_DELETE,
+    PERMISSIONS.WORKSPACE_MANAGE_MEMBERS,
+    PERMISSIONS.WORKSPACE_MANAGE_ROLES,
+    PERMISSIONS.BOARD_READ,
+    PERMISSIONS.BOARD_WRITE,
+    PERMISSIONS.BOARD_DELETE,
+    PERMISSIONS.TASK_READ,
+    PERMISSIONS.TASK_WRITE,
+    PERMISSIONS.TASK_DELETE,
+    PERMISSIONS.TASK_ASSIGN,
+    PERMISSIONS.COMMENT_READ,
+    PERMISSIONS.COMMENT_WRITE,
+    PERMISSIONS.COMMENT_DELETE,
+    PERMISSIONS.AUTOMATION_READ,
+    PERMISSIONS.AUTOMATION_WRITE,
+    PERMISSIONS.AUTOMATION_DELETE,
+    PERMISSIONS.ACTIVITY_LOG_READ,
+    PERMISSIONS.INVITATION_READ,
+    PERMISSIONS.INVITATION_WRITE,
+    PERMISSIONS.INVITATION_DELETE,
+    PERMISSIONS.ROLE_READ,
+    PERMISSIONS.ROLE_WRITE,
+    PERMISSIONS.ROLE_DELETE,
+  ],
+  ADMIN: [
+    PERMISSIONS.WORKSPACE_READ,
+    PERMISSIONS.WORKSPACE_WRITE,
+    PERMISSIONS.WORKSPACE_MANAGE_MEMBERS,
+    PERMISSIONS.BOARD_READ,
+    PERMISSIONS.BOARD_WRITE,
+    PERMISSIONS.BOARD_DELETE,
+    PERMISSIONS.TASK_READ,
+    PERMISSIONS.TASK_WRITE,
+    PERMISSIONS.TASK_DELETE,
+    PERMISSIONS.TASK_ASSIGN,
+    PERMISSIONS.COMMENT_READ,
+    PERMISSIONS.COMMENT_WRITE,
+    PERMISSIONS.COMMENT_DELETE,
+    PERMISSIONS.AUTOMATION_READ,
+    PERMISSIONS.AUTOMATION_WRITE,
+    PERMISSIONS.AUTOMATION_DELETE,
+    PERMISSIONS.ACTIVITY_LOG_READ,
+    PERMISSIONS.INVITATION_READ,
+    PERMISSIONS.INVITATION_WRITE,
+    PERMISSIONS.INVITATION_DELETE,
+  ],
+  MEMBER: [
+    PERMISSIONS.WORKSPACE_READ,
+    PERMISSIONS.BOARD_READ,
+    PERMISSIONS.BOARD_WRITE,
+    PERMISSIONS.TASK_READ,
+    PERMISSIONS.TASK_WRITE,
+    PERMISSIONS.TASK_ASSIGN,
+    PERMISSIONS.COMMENT_READ,
+    PERMISSIONS.COMMENT_WRITE,
+    PERMISSIONS.AUTOMATION_READ,
+    PERMISSIONS.AUTOMATION_WRITE,
+    PERMISSIONS.ACTIVITY_LOG_READ,
+    PERMISSIONS.OWNER_RESOURCE, // Can access their own resources
+  ],
+  VIEWER: [
+    PERMISSIONS.WORKSPACE_READ,
+    PERMISSIONS.BOARD_READ,
+    PERMISSIONS.TASK_READ,
+    PERMISSIONS.COMMENT_READ,
+    PERMISSIONS.AUTOMATION_READ,
+    PERMISSIONS.ACTIVITY_LOG_READ,
+  ],
+} as const;
