@@ -29,14 +29,30 @@ export class PaginationService {
 
     // Apply search if provided
     if (search) {
-      query = query.where('entity.name ILIKE :search', {
-        search: `%${search}%`,
-      });
+      // Get the alias from the query builder
+      const alias = query.alias;
+
+      // Check entity type and apply appropriate search
+      if (alias === 'activityLog') {
+        // For ActivityLog, search on entity_type or action (use actual column names)
+        query = query.where(
+          `("${alias}"."entity_type"::text ILIKE :search OR "${alias}"."action"::text ILIKE :search)`,
+          {
+            search: `%${search}%`,
+          },
+        );
+      } else {
+        // For other entities, try searching on name field
+        query = query.where(`${alias}.name ILIKE :search`, {
+          search: `%${search}%`,
+        });
+      }
     }
 
     // Apply sorting if provided
     if (sortBy) {
-      const orderField = sortBy.includes('.') ? sortBy : `entity.${sortBy}`;
+      const alias = query.alias;
+      const orderField = sortBy.includes('.') ? sortBy : `${alias}.${sortBy}`;
       query = query.addOrderBy(orderField, sortOrder);
     }
 

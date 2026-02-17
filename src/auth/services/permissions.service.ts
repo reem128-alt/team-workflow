@@ -12,8 +12,8 @@ export interface PermissionCheck {
 }
 
 interface Permission {
-  resource: string;
   actions: string[];
+  resource?: string;
 }
 
 @Injectable()
@@ -35,6 +35,41 @@ export class PermissionsService {
       user,
       workspaceId,
       permissions,
+      resourceOwnerId,
+    );
+  }
+
+  /**
+   * Check if user can perform a specific action on any resource
+   * Implements default-deny: if permission is not explicitly granted, deny access
+   */
+  canPerformAction(
+    user: User,
+    action: string,
+    resource: string,
+    workspaceId?: string,
+    resourceOwnerId?: string,
+  ): boolean {
+    const permission = `${action}:${resource}`;
+
+    if (!workspaceId) {
+      // Global resources - only super admins can access
+      return this.isSuperAdmin(user);
+    }
+
+    // Workspace-specific resources
+    const userPermissions = this.getUserWorkspacePermissions(user, workspaceId);
+
+    // Default-deny: if no permissions exist, deny
+    if (userPermissions.length === 0) {
+      return false;
+    }
+
+    // Check if the specific permission is granted
+    return this.hasPermission(
+      userPermissions,
+      permission,
+      user.id,
       resourceOwnerId,
     );
   }
@@ -86,10 +121,9 @@ export class PermissionsService {
     user: User,
     requiredPermissions: string[],
   ): boolean {
-    // For global endpoints, check if user has basic global read access
-    return requiredPermissions.every(
-      (permission) => permission.startsWith('read:') || this.isSuperAdmin(user),
-    );
+    // Default-deny: No global permissions unless explicitly granted
+    // Only super admins can access global endpoints
+    return this.isSuperAdmin(user) && requiredPermissions.length > 0;
   }
 
   private checkWorkspacePermissions(
@@ -99,6 +133,7 @@ export class PermissionsService {
     resourceOwnerId?: string,
   ): boolean {
     const userPermissions = this.getUserWorkspacePermissions(user, workspaceId);
+
     if (userPermissions.length === 0) {
       return false;
     }
@@ -109,19 +144,19 @@ export class PermissionsService {
     );
   }
 
-  private extractPermissions(
-    rolePermissions: Record<string, Permission>,
-  ): string[] {
+  private extractPermissions(rolePermissions: Record<string, any>): string[] {
     const permissions: string[] = [];
 
-    Object.values(rolePermissions).forEach((permission) => {
+    Object.entries(rolePermissions).forEach(([resourceKey, permission]) => {
       if (this.isValidPermission(permission)) {
         permission.actions.forEach((action: string) => {
-          permissions.push(`${action}:${permission.resource}`);
+          const perm = `${action}:${resourceKey}`;
+          permissions.push(perm);
         });
       }
     });
 
+    console.log('Extracted permissions:', permissions);
     return permissions;
   }
 
@@ -129,10 +164,11 @@ export class PermissionsService {
     return (
       !!permission &&
       typeof permission === 'object' &&
-      'resource' in permission &&
-      typeof (permission as Permission).resource === 'string' &&
       'actions' in permission &&
-      Array.isArray((permission as Permission).actions)
+      Array.isArray((permission as { actions: unknown }).actions) &&
+      (permission as { actions: unknown[] }).actions.every(
+        (action: unknown) => typeof action === 'string',
+      )
     );
   }
 

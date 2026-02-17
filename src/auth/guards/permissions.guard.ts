@@ -52,17 +52,17 @@ export class PermissionsGuard implements CanActivate {
 
     // Extract workspace ID from various sources
     const workspaceId =
-      request.params.workspaceId ||
-      (request.params.id && this.extractWorkspaceFromContext(request)) ||
-      request.body.workspaceId ||
-      request.query.workspaceId;
+      request.params?.workspaceId ||
+      (request.params?.id && this.extractWorkspaceFromContext(request)) ||
+      request.body?.workspaceId ||
+      request.query?.workspaceId;
 
     // Extract resource owner ID for ownership checks
     const resourceOwnerId =
-      request.params.userId ||
-      request.body.userId ||
-      request.params.assignedUserId ||
-      request.body.assigned_user_id;
+      request.params?.userId ||
+      request.body?.userId ||
+      request.params?.assignedUserId ||
+      request.body?.assigned_user_id;
 
     return this.permissionsService.checkPermissions(
       user,
