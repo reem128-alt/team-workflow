@@ -20,6 +20,7 @@ import { WorkspaceMembersService } from './workspace-members.service';
 import { CreateWorkspaceMemberDto } from './dto/create-workspace-member.dto';
 import { UpdateWorkspaceMemberDto } from './dto/update-workspace-member.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @ApiTags('Workspace Members')
 @ApiBearerAuth()
@@ -39,19 +40,59 @@ export class WorkspaceMembersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all workspace members or filter by workspace' })
+  @ApiOperation({
+    summary: 'Get all workspace members or filter by workspace with pagination',
+  })
   @ApiQuery({
     name: 'workspaceId',
     required: false,
     description: 'Filter members by workspace ID',
   })
-  @ApiResponse({ status: 200, description: 'List of workspace members' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of workspace members',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  findAll(@Query('workspaceId') workspaceId?: string) {
+  findAll(
+    @Query() paginationDto: PaginationDto,
+    @Query('workspaceId') workspaceId?: string,
+  ) {
     if (workspaceId) {
-      return this.workspaceMembersService.findByWorkspace(workspaceId);
+      return this.workspaceMembersService.findByWorkspace(
+        workspaceId,
+        paginationDto,
+      );
     }
-    return this.workspaceMembersService.findAll();
+    return this.workspaceMembersService.findAll(paginationDto);
+  }
+
+  @Get('workspace/:workspaceId')
+  @ApiOperation({
+    summary: 'Get all members of a workspace with user and role details',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of workspace members with details',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  findByWorkspaceId(
+    @Param('workspaceId') workspaceId: string,
+    @Query() paginationDto: PaginationDto,
+  ) {
+    return this.workspaceMembersService.findByWorkspace(
+      workspaceId,
+      paginationDto,
+    );
   }
 
   @Get(':id')

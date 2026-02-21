@@ -15,6 +15,7 @@ import { Task } from './task.entity';
 import { Comment } from './comment.entity';
 import { Automation } from './automation.entity';
 import { ActivityLog } from './activity-log.entity';
+import { Invitation } from './invitation.entity';
 
 @Entity('workspaces')
 export class Workspace {
@@ -66,4 +67,12 @@ export class Workspace {
     cascade: ['remove', 'soft-remove'],
   })
   activityLogs: ActivityLog[];
+
+  @OneToMany(() => Invitation, (invitation) => invitation.workspace, {
+    cascade: ['remove', 'soft-remove'],
+  })
+  invitations: Invitation[];
+
+  @Column({ nullable: true })
+  invitationCount?: number;
 }

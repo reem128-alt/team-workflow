@@ -20,6 +20,7 @@ import { WorkspaceMembersModule } from './workspace-members/workspace-members.mo
 import { AutomationsModule } from './automations/automations.module';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
 import { InvitationsModule } from './invitations/invitations.module';
+import { StatisticsModule } from './statistics/statistics.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { InvitationsModule } from './invitations/invitations.module';
     AutomationsModule,
     ActivityLogsModule,
     InvitationsModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [

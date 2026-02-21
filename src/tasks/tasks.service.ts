@@ -5,12 +5,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Task } from '../entities/task.entity';
+import { Task, TaskStatus, TaskPriority } from '../entities/task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { Workspace } from '../entities/workspace.entity';
 import { Board } from '../entities/board.entity';
 import { User } from '../entities/user.entity';
+import { PaginationDto, PaginatedResponse } from '../common/dto/pagination.dto';
+import { PaginationService } from '../common/services/pagination.service';
 
 @Injectable()
 export class TasksService {
@@ -62,30 +64,105 @@ export class TasksService {
     return await this.taskRepository.save(task);
   }
 
-  async findAll(): Promise<Task[]> {
-    return await this.taskRepository.find({
-      relations: ['workspace', 'board', 'assignedUser', 'comments'],
-    });
+  async findAll(
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Task>> {
+    const query = this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.assignedUser', 'assignedUser')
+      .leftJoinAndSelect('task.comments', 'comments');
+
+    return PaginationService.paginate(query, paginationDto);
   }
 
-  async findByBoard(boardId: string): Promise<Task[]> {
-    return await this.taskRepository.find({
-      where: { boardId },
+  async findByBoard(
+    boardId: string,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Task>> {
+    const query = this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.assignedUser', 'assignedUser')
+      .leftJoinAndSelect('task.comments', 'comments')
+      .where('task.boardId = :boardId', { boardId });
+
+    return PaginationService.paginate(query, paginationDto);
+  }
+
+  async findByWorkspace(
+    workspaceId: string,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Task>> {
+    const query = this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.assignedUser', 'assignedUser')
+      .leftJoinAndSelect('task.comments', 'comments')
+      .where('task.workspaceId = :workspaceId', { workspaceId });
+
+    return PaginationService.paginate(query, paginationDto);
+  }
+
+  async findByBoardWithDetails(
+    boardId: string,
+    paginationDto: PaginationDto,
+    filters?: { priority?: string; status?: string },
+  ): Promise<PaginatedResponse<Task>> {
+    const { page = 1, limit = 10 } = paginationDto;
+    const skip = (page - 1) * limit;
+
+    // Build where condition
+    const whereCondition: {
+      boardId: string;
+      priority?: TaskPriority;
+      status?: TaskStatus;
+    } = { boardId };
+
+    if (filters?.priority) {
+      const upperPriority = filters.priority.toUpperCase();
+      if (Object.values(TaskPriority).includes(upperPriority as TaskPriority)) {
+        whereCondition.priority = upperPriority as TaskPriority;
+      }
+    }
+
+    if (filters?.status) {
+      const upperStatus = filters.status.toUpperCase();
+      if (Object.values(TaskStatus).includes(upperStatus as TaskStatus)) {
+        whereCondition.status = upperStatus as TaskStatus;
+      }
+    }
+
+    // Get total count
+    const total = await this.taskRepository.count({
+      where: whereCondition,
+    });
+
+    // Get paginated data with task details only
+    const data = await this.taskRepository.find({
+      where: whereCondition,
       relations: ['assignedUser', 'comments'],
+      skip,
+      take: limit,
+      order: { created_at: 'DESC' },
     });
-  }
 
-  async findByWorkspace(workspaceId: string): Promise<Task[]> {
-    return await this.taskRepository.find({
-      where: { workspaceId },
-      relations: ['board', 'assignedUser', 'comments'],
-    });
+    // Calculate pagination meta
+    const totalPages = Math.ceil(total / limit);
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    };
   }
 
   async findOne(id: string): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
-      relations: ['workspace', 'board', 'assignedUser', 'comments'],
+      relations: ['assignedUser', 'comments'],
     });
 
     if (!task) {

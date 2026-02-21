@@ -31,6 +31,9 @@ export class User {
   @DeleteDateColumn()
   deleted_at: Date;
 
+  @Column({ default: false })
+  isSuperAdmin: boolean;
+
   @OneToMany(() => WorkspaceMember, (member) => member.user)
   workspaceMembers: WorkspaceMember[];
 
@@ -42,5 +45,4 @@ export class User {
 
   @OneToMany(() => ActivityLog, (log) => log.performer)
   activityLogs: ActivityLog[];
-  isSuperAdmin: boolean;
 }

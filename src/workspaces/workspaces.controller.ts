@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Req,
+  Query,
 } from '@nestjs/common';
 import { type Request } from 'express';
 import {
@@ -16,6 +17,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiBody,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { WorkspacesService } from './workspaces.service';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
@@ -25,6 +27,8 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { Permissions } from '../auth/decorators/permissions.decorator';
 import { PERMISSIONS } from '../auth/constants/permissions.constants';
 import { User } from '../entities/user.entity';
+import { PaginationDto, PaginatedResponse } from '../common/dto/pagination.dto';
+import { Workspace } from '../entities/workspace.entity';
 
 interface RequestWithUser extends Request {
   user: User;
@@ -65,15 +69,23 @@ export class WorkspacesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all workspaces' })
+  @ApiOperation({ summary: 'Get all workspaces with pagination' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
   @ApiResponse({
     status: 200,
-    description: 'List of all workspaces',
+    description: 'Paginated list of workspaces',
+    type: PaginatedResponse<Workspace>,
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @Permissions(PERMISSIONS.WORKSPACE_READ)
-  findAll() {
-    return this.workspacesService.findAll();
+  findAll(
+    @Query() paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Workspace>> {
+    return this.workspacesService.findAll(paginationDto);
   }
 
   @Get(':id')

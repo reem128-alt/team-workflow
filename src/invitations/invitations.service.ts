@@ -226,32 +226,81 @@ export class InvitationsService {
       throw new UnauthorizedException('You are not a member of this workspace');
     }
 
-    const query = this.invitationRepository
-      .createQueryBuilder('invitation')
-      .leftJoinAndSelect('invitation.invitedBy', 'invitedBy')
-      .leftJoinAndSelect('invitation.role', 'role')
-      .where('invitation.workspaceId = :workspaceId', { workspaceId })
-      .orderBy('invitation.createdAt', 'DESC');
+    const { page = 1, limit = 10 } = paginationDto;
+    const skip = (page - 1) * limit;
 
-    return PaginationService.paginate(query, paginationDto);
+    // Get total count
+    const total = await this.invitationRepository.count({
+      where: { workspaceId },
+    });
+
+    // Get paginated data
+    const data = await this.invitationRepository.find({
+      where: { workspaceId },
+      relations: ['invitedBy', 'role'],
+      skip,
+      take: limit,
+      order: { createdAt: 'DESC' },
+    });
+
+    // Calculate pagination meta
+    const totalPages = Math.ceil(total / limit);
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    };
   }
 
   async findByUser(
     user: User,
     paginationDto: PaginationDto,
   ): Promise<PaginatedResponse<Invitation>> {
-    const query = this.invitationRepository
-      .createQueryBuilder('invitation')
-      .leftJoinAndSelect('invitation.workspace', 'workspace')
-      .leftJoinAndSelect('invitation.invitedBy', 'invitedBy')
-      .leftJoinAndSelect('invitation.role', 'role')
-      .where('invitation.email = :email', { email: user.email })
-      .andWhere('invitation.status = :status', {
-        status: InvitationStatus.PENDING,
-      })
-      .orderBy('invitation.createdAt', 'DESC');
+    const { page = 1, limit = 10 } = paginationDto;
+    const skip = (page - 1) * limit;
 
-    return PaginationService.paginate(query, paginationDto);
+    // For super admins, show all invitations regardless of email
+    const isSuperAdmin = user.isSuperAdmin;
+    const whereCondition = isSuperAdmin
+      ? {} // No filter for super admins
+      : { email: user.email, status: InvitationStatus.PENDING }; // Filter for regular users
+
+    console.log('User is super admin:', isSuperAdmin);
+    console.log('User email:', user.email);
+
+    // Get total count
+    const total = await this.invitationRepository.count({
+      where: whereCondition,
+    });
+
+    // Get paginated data
+    const data = await this.invitationRepository.find({
+      where: whereCondition,
+      relations: ['workspace', 'invitedBy', 'role'],
+      skip,
+      take: limit,
+      order: { createdAt: 'DESC' },
+    });
+
+    // Calculate pagination meta
+    const totalPages = Math.ceil(total / limit);
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    };
   }
 
   async cancelInvitation(invitationId: string, user: User): Promise<void> {
@@ -287,6 +336,26 @@ export class InvitationsService {
     }
 
     await this.invitationRepository.remove(invitation);
+  }
+
+  async findAll(
+    user: User,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Invitation>> {
+    // Only super admins can view all invitations
+    if (!user.isSuperAdmin) {
+      throw new UnauthorizedException(
+        'Only super admins can view all invitations',
+      );
+    }
+
+    const query = this.invitationRepository
+      .createQueryBuilder('invitation')
+      .leftJoinAndSelect('invitation.workspace', 'workspace')
+      .leftJoinAndSelect('invitation.invitedBy', 'invitedBy')
+      .leftJoinAndSelect('invitation.role', 'role');
+
+    return PaginationService.paginate(query, paginationDto);
   }
 
   private async addToWorkspace(

@@ -36,10 +36,15 @@ export class AuthResponse {
     id: string;
     email: string;
     name: string;
+    isSuperAdmin: boolean;
     role?: {
       id: string;
       name: string;
       permissions: Record<string, any>;
+      workspace: {
+        id: string;
+        name: string;
+      };
     };
   };
 }

@@ -121,9 +121,31 @@ export class PermissionsService {
     user: User,
     requiredPermissions: string[],
   ): boolean {
-    // Default-deny: No global permissions unless explicitly granted
-    // Only super admins can access global endpoints
-    return this.isSuperAdmin(user) && requiredPermissions.length > 0;
+    // Super admins have global access
+    if (this.isSuperAdmin(user)) {
+      return requiredPermissions.length > 0;
+    }
+
+    // For workspace-related permissions, check if user has the permission in ANY workspace
+    const isWorkspacePermission = requiredPermissions.some((perm) =>
+      perm.includes(':workspace'),
+    );
+
+    if (isWorkspacePermission && user.workspaceMembers) {
+      // Check if user has the required permission in at least one workspace
+      return user.workspaceMembers.some((member) => {
+        if (member.status !== MemberStatus.ACTIVE || !member.role) {
+          return false;
+        }
+        const permissions = this.extractPermissions(member.role.permissions);
+        return requiredPermissions.every((perm) =>
+          this.hasPermission(permissions, perm, user.id),
+        );
+      });
+    }
+
+    // Default-deny for other global permissions
+    return false;
   }
 
   private checkWorkspacePermissions(

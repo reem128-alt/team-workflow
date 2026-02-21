@@ -46,7 +46,12 @@ export class AuthService {
     const userWithRole = await this.usersService.findByEmail(loginDto.email);
 
     let roleInfo:
-      | { id: string; name: string; permissions: Record<string, any> }
+      | {
+          id: string;
+          name: string;
+          permissions: Record<string, any>;
+          workspace: { id: string; name: string };
+        }
       | undefined = undefined;
     if (
       userWithRole?.workspaceMembers &&
@@ -57,11 +62,15 @@ export class AuthService {
         (member) => member.status === MemberStatus.ACTIVE && member.role,
       );
 
-      if (activeMembership?.role) {
+      if (activeMembership?.role && activeMembership.workspace) {
         roleInfo = {
           id: activeMembership.role.id,
           name: activeMembership.role.name,
           permissions: activeMembership.role.permissions,
+          workspace: {
+            id: activeMembership.workspace.id,
+            name: activeMembership.workspace.name,
+          },
         };
       }
     }
@@ -72,6 +81,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         name: user.name,
+        isSuperAdmin: user.isSuperAdmin || false,
         ...(roleInfo ? { role: roleInfo } : {}),
       },
     };
@@ -97,6 +107,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         name: user.name,
+        isSuperAdmin: false,
       },
     };
   }

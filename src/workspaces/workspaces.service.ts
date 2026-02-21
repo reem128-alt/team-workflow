@@ -8,6 +8,7 @@ import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
 import { Role } from '../entities/role.entity';
 import { WorkspaceMember } from '../entities/workspace-member.entity';
 import { MemberStatus } from '../entities/workspace-member.entity';
+import { PaginationDto, PaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class WorkspacesService {
@@ -73,17 +74,61 @@ export class WorkspacesService {
     return savedWorkspace;
   }
 
-  async findAll(): Promise<Workspace[]> {
-    return await this.workspaceRepository.find({
-      relations: ['plan', 'members', 'boards'],
-    });
+  async findAll(
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Workspace>> {
+    const { page = 1, limit = 10 } = paginationDto;
+    const skip = (page - 1) * limit;
+
+    // Get workspaces with invitation count
+    const query = this.workspaceRepository
+      .createQueryBuilder('workspace')
+      .leftJoinAndSelect('workspace.plan', 'plan')
+      .leftJoinAndSelect('workspace.members', 'members')
+      .leftJoinAndSelect('workspace.boards', 'boards')
+      .loadRelationCountAndMap(
+        'workspace.invitationCount',
+        'workspace.invitations',
+      )
+      .skip(skip)
+      .take(limit);
+
+    // Get total count
+    const total = await this.workspaceRepository.count();
+
+    // Get paginated data
+    const data = await query.getMany();
+
+    // Calculate pagination meta
+    const totalPages = Math.ceil(total / limit);
+    const meta = {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNext: page < totalPages,
+      hasPrev: page > 1,
+    };
+
+    return {
+      data,
+      meta,
+    };
   }
 
   async findOne(id: string): Promise<Workspace> {
-    const workspace = await this.workspaceRepository.findOne({
-      where: { id },
-      relations: ['plan', 'members', 'boards', 'tasks'],
-    });
+    const workspace = await this.workspaceRepository
+      .createQueryBuilder('workspace')
+      .leftJoinAndSelect('workspace.plan', 'plan')
+      .leftJoinAndSelect('workspace.members', 'members')
+      .leftJoinAndSelect('workspace.boards', 'boards')
+      .leftJoinAndSelect('workspace.tasks', 'tasks')
+      .loadRelationCountAndMap(
+        'workspace.invitationCount',
+        'workspace.invitations',
+      )
+      .where('workspace.id = :id', { id })
+      .getOne();
 
     if (!workspace) {
       throw new NotFoundException(`Workspace with ID ${id} not found`);

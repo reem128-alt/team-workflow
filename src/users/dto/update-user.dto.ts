@@ -6,6 +6,10 @@ export class UpdateUserDto {
   email?: string;
 
   @IsString()
+  @IsOptional()
+  name?: string;
+
+  @IsString()
   @MinLength(6)
   @IsOptional()
   password?: string;

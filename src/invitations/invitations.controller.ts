@@ -135,6 +135,28 @@ export class InvitationsController {
     return this.invitationsService.findByUser(req.user, paginationDto);
   }
 
+  @Get()
+  @ApiOperation({
+    summary: 'Get all invitations (Super Admin only)',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'All invitations retrieved successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Super Admin only' })
+  async findAll(
+    @Query() paginationDto: PaginationDto,
+    @Req() req: RequestWithUser,
+  ): Promise<PaginatedResponse<Invitation>> {
+    return this.invitationsService.findAll(req.user, paginationDto);
+  }
+
   @Delete(':invitationId')
   @ApiOperation({ summary: 'Cancel an invitation' })
   @ApiResponse({

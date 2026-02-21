@@ -41,6 +41,24 @@ export class PaginationService {
             search: `%${search}%`,
           },
         );
+      } else if (alias === 'invitation') {
+        // For Invitation, search on email or message fields
+        query = query.where(
+          `("${alias}"."email" ILIKE :search OR "${alias}"."message" ILIKE :search)`,
+          {
+            search: `%${search}%`,
+          },
+        );
+      } else if (alias === 'comment') {
+        // For Comment, search on content field
+        query = query.where(`"${alias}"."content" ILIKE :search`, {
+          search: `%${search}%`,
+        });
+      } else if (alias === 'task') {
+        // For Task, search on title field
+        query = query.where(`"${alias}"."title" ILIKE :search`, {
+          search: `%${search}%`,
+        });
       } else {
         // For other entities, try searching on name field
         query = query.where(`${alias}.name ILIKE :search`, {
@@ -49,18 +67,20 @@ export class PaginationService {
       }
     }
 
-    // Apply sorting if provided
+    // Get total count before applying sorting to avoid issues
+    const total = await query.getCount();
+
+    // Apply sorting only if sortBy is explicitly provided
+    // Skip default sorting to avoid TypeORM issues with complex joins
     if (sortBy) {
       const alias = query.alias;
       const orderField = sortBy.includes('.') ? sortBy : `${alias}.${sortBy}`;
       query = query.addOrderBy(orderField, sortOrder);
     }
 
-    // Get total count
-    const total = await query.getCount();
-
-    // Get paginated data
-    const data = await query.skip(skip).take(limit).getMany();
+    // Get paginated data - use getRawAndEntities to avoid ordering issues
+    const result = await query.skip(skip).take(limit).getRawAndEntities();
+    const data = result.entities;
 
     // Calculate pagination meta
     const totalPages = Math.ceil(total / limit);

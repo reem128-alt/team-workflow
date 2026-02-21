@@ -51,6 +51,10 @@ export const PERMISSIONS = {
   ROLE_WRITE: 'write:role',
   ROLE_DELETE: 'delete:role',
 
+  // System permissions (for super admins)
+  SYSTEM_READ: 'read:system',
+  SYSTEM_WRITE: 'write:system',
+
   // Owner permissions (for resource ownership)
   OWNER_RESOURCE: 'owner:resource',
   // Wildcard permissions

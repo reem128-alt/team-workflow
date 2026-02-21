@@ -19,6 +19,9 @@ import {
 import { TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { TaskFiltersDto } from './dto/task-filters.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import { TaskStatus, TaskPriority } from '../entities/task.entity';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('Tasks')
@@ -37,7 +40,9 @@ export class TasksController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all tasks or filter by board/workspace' })
+  @ApiOperation({
+    summary: 'Get all tasks or filter by board/workspace with pagination',
+  })
   @ApiQuery({
     name: 'boardId',
     required: false,
@@ -48,19 +53,50 @@ export class TasksController {
     required: false,
     description: 'Filter tasks by workspace ID',
   })
-  @ApiResponse({ status: 200, description: 'List of tasks' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiResponse({ status: 200, description: 'Paginated list of tasks' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   findAll(
+    @Query() paginationDto: PaginationDto,
     @Query('boardId') boardId?: string,
     @Query('workspaceId') workspaceId?: string,
   ) {
     if (boardId) {
-      return this.tasksService.findByBoard(boardId);
+      return this.tasksService.findByBoard(boardId, paginationDto);
     }
     if (workspaceId) {
-      return this.tasksService.findByWorkspace(workspaceId);
+      return this.tasksService.findByWorkspace(workspaceId, paginationDto);
     }
-    return this.tasksService.findAll();
+    return this.tasksService.findAll(paginationDto);
+  }
+
+  @Get('board/:boardId')
+  @ApiOperation({ summary: 'Get all tasks of a board with full details' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'priority', required: false, enum: TaskPriority })
+  @ApiQuery({ name: 'status', required: false, enum: TaskStatus })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of tasks with full details',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  findByBoardId(
+    @Param('boardId') boardId: string,
+    @Query() taskFiltersDto: TaskFiltersDto,
+  ) {
+    const { priority, status, ...paginationDto } = taskFiltersDto;
+    return this.tasksService.findByBoardWithDetails(boardId, paginationDto, {
+      priority,
+      status,
+    });
   }
 
   @Get(':id')

@@ -69,6 +69,30 @@ export class BoardsController {
     return this.boardsService.findAll(paginationDto);
   }
 
+  @Get('workspace/:workspaceId')
+  @ApiOperation({
+    summary: 'Get all boards of a workspace with task counts',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of boards with task counts',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  findByWorkspaceId(
+    @Param('workspaceId') workspaceId: string,
+    @Query() paginationDto: PaginationDto,
+  ) {
+    return this.boardsService.findByWorkspaceWithDetails(
+      workspaceId,
+      paginationDto,
+    );
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get board by ID' })
   @ApiResponse({ status: 200, description: 'Board found' })

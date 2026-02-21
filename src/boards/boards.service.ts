@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Board } from '../entities/board.entity';
+import { Task, TaskStatus } from '../entities/task.entity';
 import { CreateBoardDto } from './dto/create-board.dto';
 import { UpdateBoardDto } from './dto/update-board.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
@@ -43,6 +44,62 @@ export class BoardsService {
     return PaginationService.paginate(query, paginationDto || {});
   }
 
+  async findByWorkspaceWithDetails(
+    workspaceId: string,
+    paginationDto: PaginationDto,
+  ): Promise<
+    PaginatedResponse<
+      Board & {
+        taskCount: number;
+        completedTasks: number;
+        pendingTasks: number;
+      }
+    >
+  > {
+    const { page = 1, limit = 10 } = paginationDto;
+    const skip = (page - 1) * limit;
+
+    // Get total count
+    const total = await this.boardRepository.count({
+      where: { workspaceId },
+    });
+
+    // Get paginated data with board info only
+    const boards = await this.boardRepository.find({
+      where: { workspaceId },
+      skip,
+      take: limit,
+      order: { created_at: 'DESC' },
+    });
+
+    // Get task counts for each board
+    const data = await Promise.all(
+      boards.map(async (board) => {
+        const taskCounts = await this.getTaskCountsForBoard(board.id);
+        return {
+          ...board,
+          taskCount: taskCounts.total,
+          completedTasks: taskCounts.completed,
+          pendingTasks: taskCounts.pending,
+        };
+      }),
+    );
+
+    // Calculate pagination meta
+    const totalPages = Math.ceil(total / limit);
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    };
+  }
+
   async findOne(id: string): Promise<Board> {
     const board = await this.boardRepository.findOne({
       where: { id },
@@ -67,5 +124,22 @@ export class BoardsService {
     const board = await this.findOne(id);
     await this.boardRepository.softRemove(board);
     return { message: 'Board deleted successfully' };
+  }
+
+  private async getTaskCountsForBoard(boardId: string) {
+    // Use the board repository's manager to get the Task repository
+    const taskRepository = this.boardRepository.manager.getRepository(Task);
+
+    const [total, completed, pending] = await Promise.all([
+      taskRepository.count({ where: { boardId } }),
+      taskRepository.count({ where: { boardId, status: TaskStatus.DONE } }),
+      taskRepository.count({ where: { boardId, status: TaskStatus.TODO } }),
+    ]);
+
+    return {
+      total,
+      completed,
+      pending,
+    };
   }
 }
