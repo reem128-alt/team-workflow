@@ -66,10 +66,10 @@ export class ActivityLog {
   created_at: Date;
 
   @ManyToOne(() => Workspace, (workspace) => workspace.activityLogs)
-  @JoinColumn({ name: 'workspace_id' })
+  @JoinColumn({ name: 'workspace_id' }) // hold forign key`
   workspace: Workspace;
 
   @ManyToOne(() => User, (user) => user.activityLogs)
-  @JoinColumn({ name: 'performed_by' })
+  @JoinColumn({ name: 'performed_by' }) // hold forign key
   performer: User;
 }

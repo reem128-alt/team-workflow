@@ -21,6 +21,7 @@ export enum InvitationStatus {
 }
 
 @Entity('invitations')
+//prevent duplicate invitations
 @Index(['email', 'workspaceId', 'status'], { unique: true })
 export class Invitation {
   @PrimaryGeneratedColumn('uuid')

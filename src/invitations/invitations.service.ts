@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Invitation, InvitationStatus } from '../entities/invitation.entity';
 import { User } from '../entities/user.entity';
 import { Workspace } from '../entities/workspace.entity';
@@ -31,6 +32,7 @@ export class InvitationsService {
     @InjectRepository(WorkspaceMember)
     private readonly workspaceMemberRepository: Repository<WorkspaceMember>,
     private readonly mailService: MailService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async create(
@@ -107,6 +109,13 @@ export class InvitationsService {
     });
 
     const savedInvitation = await this.invitationRepository.save(invitation);
+
+    // Emit invitation created event
+    this.eventEmitter.emit('invitation.created', {
+      invitation: savedInvitation,
+      workspace,
+      invitedBy,
+    });
 
     // Send invitation email
     await this.mailService.sendInvitationEmail(

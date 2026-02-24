@@ -11,6 +11,7 @@ import { Comment } from '../entities/comment.entity';
 import { Automation } from '../entities/automation.entity';
 import { ActivityLog } from '../entities/activity-log.entity';
 import { Invitation } from '../entities/invitation.entity';
+import { Notification } from '../entities/notification.entity';
 
 export default registerAs(
   'database',
@@ -33,6 +34,7 @@ export default registerAs(
       Automation,
       ActivityLog,
       Invitation,
+      Notification,
     ],
     synchronize: process.env.NODE_ENV === 'development', // TypeORM will automatically create tables.
     logging: process.env.NODE_ENV === 'development',

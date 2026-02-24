@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { databaseConfig } from './config';
@@ -21,6 +22,7 @@ import { AutomationsModule } from './automations/automations.module';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { StatisticsModule } from './statistics/statistics.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -28,6 +30,7 @@ import { StatisticsModule } from './statistics/statistics.module';
       isGlobal: true,
       load: [databaseConfig],
     }),
+    EventEmitterModule.forRoot(),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService): TypeOrmModuleOptions => {
@@ -53,6 +56,7 @@ import { StatisticsModule } from './statistics/statistics.module';
     ActivityLogsModule,
     InvitationsModule,
     StatisticsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

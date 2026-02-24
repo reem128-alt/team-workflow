@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Workspace } from '../entities/workspace.entity';
 import { User } from '../entities/user.entity';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
@@ -19,6 +20,7 @@ export class WorkspacesService {
     private readonly roleRepository: Repository<Role>,
     @InjectRepository(WorkspaceMember)
     private readonly memberRepository: Repository<WorkspaceMember>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async create(
@@ -70,6 +72,11 @@ export class WorkspacesService {
       status: MemberStatus.ACTIVE,
     });
     await this.memberRepository.save(workspaceMember);
+
+    this.eventEmitter.emit('workspace.created', {
+      workspace: savedWorkspace,
+      user,
+    });
 
     return savedWorkspace;
   }

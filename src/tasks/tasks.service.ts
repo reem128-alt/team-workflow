@@ -14,6 +14,37 @@ import { User } from '../entities/user.entity';
 import { PaginationDto, PaginatedResponse } from '../common/dto/pagination.dto';
 import { PaginationService } from '../common/services/pagination.service';
 
+export interface TaskWithCleanComments {
+  id: string;
+  workspaceId: string;
+  boardId: string;
+  assigned_user_id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: Date;
+  created_at: Date;
+  deleted_at: Date;
+  assignedUser?: {
+    id: string;
+    email: string;
+    name: string;
+    created_at: Date;
+    isSuperAdmin: boolean;
+  };
+  comments: Array<{
+    id: string;
+    content: string;
+    created_at: Date;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+    };
+  }>;
+}
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -159,17 +190,48 @@ export class TasksService {
     };
   }
 
-  async findOne(id: string): Promise<Task> {
-    const task = await this.taskRepository.findOne({
-      where: { id },
-      relations: ['assignedUser', 'comments'],
-    });
+  async findOne(id: string): Promise<TaskWithCleanComments> {
+    const task = await this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.assignedUser', 'assignedUser')
+      .leftJoinAndSelect('task.comments', 'comment')
+      .leftJoinAndSelect('comment.user', 'user')
+      .where('task.id = :id', { id })
+      .getOne();
 
     if (!task) {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    return task;
+    // Transform comments to include only user name, exclude workspaceId and taskId
+    const transformedComments =
+      task.comments?.map((comment) => ({
+        id: comment.id,
+        content: comment.content,
+        created_at: comment.created_at,
+        user: {
+          id: comment.user.id,
+          name: comment.user.name,
+          email: comment.user.email,
+        },
+      })) || [];
+
+    // Transform assignedUser to exclude sensitive fields
+    const transformedAssignedUser = task.assignedUser
+      ? {
+          id: task.assignedUser.id,
+          email: task.assignedUser.email,
+          name: task.assignedUser.name,
+          created_at: task.assignedUser.created_at,
+          isSuperAdmin: task.assignedUser.isSuperAdmin,
+        }
+      : undefined;
+
+    return {
+      ...task,
+      assignedUser: transformedAssignedUser,
+      comments: transformedComments,
+    };
   }
 
   async update(id: string, updateTaskDto: UpdateTaskDto): Promise<Task> {
