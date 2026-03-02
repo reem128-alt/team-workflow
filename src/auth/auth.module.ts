@@ -11,6 +11,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
 import { PermissionsService } from './services/permissions.service';
+import { CloudinaryModule } from '../cloudinary/cloudinary.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { PermissionsService } from './services/permissions.service';
       inject: [ConfigService],
     }),
     TypeOrmModule.forFeature([User]),
+    CloudinaryModule,
   ],
   providers: [
     AuthService,

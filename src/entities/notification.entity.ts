@@ -32,6 +32,9 @@ export class Notification {
   @Column({ type: 'jsonb' })
   data: Record<string, any>;
 
+  @Column({ name: 'workspace_id', nullable: true })
+  workspaceId: string;
+
   @Column({ name: 'is_read', default: false })
   isRead: boolean;
 

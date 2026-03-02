@@ -81,6 +81,7 @@ export class UsersService {
       id: updatedUser.id,
       email: updatedUser.email,
       name: updatedUser.name,
+      photo: updatedUser.photo,
       created_at: updatedUser.created_at,
     };
   }
@@ -98,6 +99,7 @@ export class UsersService {
       id: updatedUser.id,
       email: updatedUser.email,
       name: updatedUser.name,
+      photo: updatedUser.photo,
       created_at: updatedUser.created_at,
     };
   }
@@ -149,6 +151,7 @@ export class UsersService {
       id: user.id,
       email: user.email,
       name: user.name,
+      photo: user.photo,
       created_at: user.created_at,
     };
   }

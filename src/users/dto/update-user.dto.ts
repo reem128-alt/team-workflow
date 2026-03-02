@@ -13,4 +13,8 @@ export class UpdateUserDto {
   @MinLength(6)
   @IsOptional()
   password?: string;
+
+  @IsString()
+  @IsOptional()
+  photo?: string;
 }

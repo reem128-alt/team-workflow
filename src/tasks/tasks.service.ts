@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Task, TaskStatus, TaskPriority } from '../entities/task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -56,9 +57,13 @@ export class TasksService {
     private readonly boardRepository: Repository<Board>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async create(createTaskDto: CreateTaskDto): Promise<Task> {
+  async create(
+    createTaskDto: CreateTaskDto,
+    user?: { id: string; name: string; email: string },
+  ): Promise<Task> {
     // Validate workspace exists
     const workspace = await this.workspaceRepository.findOne({
       where: { id: createTaskDto.workspaceId },
@@ -92,7 +97,29 @@ export class TasksService {
     }
 
     const task = this.taskRepository.create(createTaskDto);
-    return await this.taskRepository.save(task);
+    const savedTask = await this.taskRepository.save(task);
+
+    // Emit task creation event for notifications
+    if (user) {
+      console.log('Emitting task.created event:', {
+        taskId: savedTask.id,
+        assigned_user_id: savedTask.assigned_user_id,
+        createdBy: user.id,
+      });
+      this.eventEmitter.emit('task.created', {
+        task: {
+          id: savedTask.id,
+          title: savedTask.title,
+          workspaceId: savedTask.workspaceId,
+          assigned_user_id: savedTask.assigned_user_id,
+        },
+        createdBy: user,
+      });
+    } else {
+      console.log('No user provided for task creation notification');
+    }
+
+    return savedTask;
   }
 
   async findAll(
@@ -239,6 +266,44 @@ export class TasksService {
 
     Object.assign(task, updateTaskDto);
     return await this.taskRepository.save(task);
+  }
+
+  async changeStatus(
+    id: string,
+    status: TaskStatus,
+    user?: { id: string; name: string; email: string },
+  ): Promise<Task> {
+    const task = await this.taskRepository.findOne({ where: { id } });
+
+    if (!task) {
+      throw new NotFoundException(`Task with ID ${id} not found`);
+    }
+
+    if (!Object.values(TaskStatus).includes(status)) {
+      throw new BadRequestException('Invalid task status');
+    }
+
+    const oldStatus = task.status;
+    task.status = status;
+    const updatedTask = await this.taskRepository.save(task);
+
+    // Emit status change event for notifications
+    if (user && oldStatus !== status) {
+      this.eventEmitter.emit('task.status_changed', {
+        task: {
+          id: task.id,
+          title: task.title,
+          workspaceId: task.workspaceId,
+          assigned_user_id: task.assigned_user_id,
+          assignedUser: task.assignedUser,
+        },
+        oldStatus,
+        newStatus: status,
+        changedBy: user,
+      });
+    }
+
+    return updatedTask;
   }
 
   async remove(id: string): Promise<{ message: string }> {

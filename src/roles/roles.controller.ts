@@ -92,6 +92,11 @@ export class RolesController {
   @ApiResponse({ status: 200, description: 'Role deleted successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 409,
+    description: 'Cannot delete role - it is assigned to workspace members',
+  })
+  @ApiResponse({ status: 400, description: 'Cannot delete system roles' })
   remove(@Param('id') id: string) {
     return this.rolesService.remove(id);
   }

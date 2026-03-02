@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -16,6 +17,7 @@ import {
   ApiBearerAuth,
   ApiQuery,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { BoardsService } from './boards.service';
 import { CreateBoardDto } from './dto/create-board.dto';
 import { UpdateBoardDto } from './dto/update-board.dto';
@@ -25,7 +27,7 @@ import { Permissions } from '../auth/decorators/permissions.decorator';
 import { PERMISSIONS } from '../auth/constants/permissions.constants';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination.dto';
-import { Board } from '../entities/board.entity';
+import type { Board } from '../entities/board.entity';
 
 @ApiTags('Boards')
 @ApiBearerAuth()
@@ -39,8 +41,9 @@ export class BoardsController {
   @ApiResponse({ status: 201, description: 'Board created successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @Permissions(PERMISSIONS.BOARD_WRITE)
-  create(@Body() createBoardDto: CreateBoardDto) {
-    return this.boardsService.create(createBoardDto);
+  create(@Body() createBoardDto: CreateBoardDto, @Req() req: Request) {
+    const user = req.user as { id: string; name: string; email: string };
+    return this.boardsService.create(createBoardDto, user);
   }
 
   @Get()
@@ -107,8 +110,13 @@ export class BoardsController {
   @ApiResponse({ status: 200, description: 'Board updated successfully' })
   @ApiResponse({ status: 404, description: 'Board not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  update(@Param('id') id: string, @Body() updateBoardDto: UpdateBoardDto) {
-    return this.boardsService.update(id, updateBoardDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateBoardDto: UpdateBoardDto,
+    @Req() req: Request,
+  ) {
+    const user = req.user as { id: string; name: string; email: string };
+    return this.boardsService.update(id, updateBoardDto, user);
   }
 
   @Delete(':id')
@@ -116,7 +124,8 @@ export class BoardsController {
   @ApiResponse({ status: 200, description: 'Board deleted successfully' })
   @ApiResponse({ status: 404, description: 'Board not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  remove(@Param('id') id: string) {
-    return this.boardsService.remove(id);
+  remove(@Param('id') id: string, @Req() req: Request) {
+    const user = req.user as { id: string; name: string; email: string };
+    return this.boardsService.remove(id, user);
   }
 }

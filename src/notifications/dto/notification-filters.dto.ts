@@ -21,6 +21,13 @@ export class NotificationFiltersDto {
   isRead?: boolean;
 
   @ApiProperty({
+    description: 'Filter by workspace ID',
+    required: false,
+  })
+  @IsOptional()
+  workspaceId?: string;
+
+  @ApiProperty({
     description: 'Page number',
     example: 1,
     default: 1,

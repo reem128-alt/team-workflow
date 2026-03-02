@@ -84,8 +84,9 @@ export class WorkspacesController {
   @Permissions(PERMISSIONS.WORKSPACE_READ)
   findAll(
     @Query() paginationDto: PaginationDto,
+    @Req() req: RequestWithUser,
   ): Promise<PaginatedResponse<Workspace>> {
-    return this.workspacesService.findAll(paginationDto);
+    return this.workspacesService.findAll(paginationDto, req.user);
   }
 
   @Get(':id')

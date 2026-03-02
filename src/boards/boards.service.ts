@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Board } from '../entities/board.entity';
 import { Task, TaskStatus } from '../entities/task.entity';
+import { Workspace } from '../entities/workspace.entity';
 import { CreateBoardDto } from './dto/create-board.dto';
 import { UpdateBoardDto } from './dto/update-board.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
@@ -14,11 +16,40 @@ export class BoardsService {
   constructor(
     @InjectRepository(Board)
     private readonly boardRepository: Repository<Board>,
+    @InjectRepository(Workspace)
+    private readonly workspaceRepository: Repository<Workspace>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async create(createBoardDto: CreateBoardDto): Promise<Board> {
+  async create(
+    createBoardDto: CreateBoardDto,
+    user?: { id: string; name: string; email: string },
+  ): Promise<Board> {
     const board = this.boardRepository.create(createBoardDto);
-    return await this.boardRepository.save(board);
+    const createdBoard = await this.boardRepository.save(board);
+
+    // Get workspace information for notification
+    const workspace = await this.workspaceRepository.findOne({
+      where: { id: createBoardDto.workspaceId },
+    });
+
+    // Emit board creation event for notifications
+    if (user && workspace) {
+      this.eventEmitter.emit('board.created', {
+        board: {
+          id: createdBoard.id,
+          name: createdBoard.name,
+          workspaceId: createdBoard.workspaceId,
+        },
+        workspace: {
+          id: workspace.id,
+          name: workspace.name,
+        },
+        createdBy: user,
+      });
+    }
+
+    return createdBoard;
   }
 
   async findAll(
@@ -113,15 +144,67 @@ export class BoardsService {
     return board;
   }
 
-  async update(id: string, updateBoardDto: UpdateBoardDto): Promise<Board> {
+  async update(
+    id: string,
+    updateBoardDto: UpdateBoardDto,
+    user?: { id: string; name: string; email: string },
+  ): Promise<Board> {
     const board = await this.findOne(id);
 
     Object.assign(board, updateBoardDto);
-    return await this.boardRepository.save(board);
+    const updatedBoard = await this.boardRepository.save(board);
+
+    // Get workspace information for notification
+    const workspace = await this.workspaceRepository.findOne({
+      where: { id: board.workspaceId },
+    });
+
+    // Emit board update event for notifications
+    if (user && workspace) {
+      this.eventEmitter.emit('board.updated', {
+        board: {
+          id: updatedBoard.id,
+          name: updatedBoard.name,
+          workspaceId: updatedBoard.workspaceId,
+        },
+        workspace: {
+          id: workspace.id,
+          name: workspace.name,
+        },
+        updatedBy: user,
+      });
+    }
+
+    return updatedBoard;
   }
 
-  async remove(id: string): Promise<{ message: string }> {
+  async remove(
+    id: string,
+    user?: { id: string; name: string; email: string },
+  ): Promise<{ message: string }> {
     const board = await this.findOne(id);
+
+    // Get workspace information for notification
+    const workspace = await this.workspaceRepository.findOne({
+      where: { id: board.workspaceId },
+    });
+
+    // Emit board deletion event for notifications before deleting
+    if (user && workspace) {
+      this.eventEmitter.emit('board.deleted', {
+        board: {
+          id: board.id,
+          name: board.name,
+          workspaceId: board.workspaceId,
+        },
+        workspace: {
+          id: workspace.id,
+          name: workspace.name,
+        },
+        deletedBy: user,
+      });
+    }
+
     await this.boardRepository.softRemove(board);
     return { message: 'Board deleted successfully' };
   }

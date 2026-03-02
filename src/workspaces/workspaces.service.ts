@@ -83,12 +83,13 @@ export class WorkspacesService {
 
   async findAll(
     paginationDto: PaginationDto,
+    user?: User,
   ): Promise<PaginatedResponse<Workspace>> {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
 
     // Get workspaces with invitation count
-    const query = this.workspaceRepository
+    let query = this.workspaceRepository
       .createQueryBuilder('workspace')
       .leftJoinAndSelect('workspace.plan', 'plan')
       .leftJoinAndSelect('workspace.members', 'members')
@@ -96,12 +97,25 @@ export class WorkspacesService {
       .loadRelationCountAndMap(
         'workspace.invitationCount',
         'workspace.invitations',
-      )
-      .skip(skip)
-      .take(limit);
+      );
 
-    // Get total count
-    const total = await this.workspaceRepository.count();
+    // If user is not a superadmin, filter to show only workspaces they belong to
+    if (user && !user.isSuperAdmin) {
+      query = query
+        .innerJoin('workspace.members', 'userMembership')
+        .where('userMembership.userId = :userId', { userId: user.id });
+    }
+
+    query = query.skip(skip).take(limit);
+
+    // Get total count (apply same filtering as query)
+    let totalQuery = this.workspaceRepository.createQueryBuilder('workspace');
+    if (user && !user.isSuperAdmin) {
+      totalQuery = totalQuery
+        .innerJoin('workspace.members', 'userMembership')
+        .where('userMembership.userId = :userId', { userId: user.id });
+    }
+    const total = await totalQuery.getCount();
 
     // Get paginated data
     const data = await query.getMany();

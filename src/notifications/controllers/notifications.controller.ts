@@ -33,14 +33,17 @@ export class NotificationsController {
     description: 'Notifications retrieved successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async findAll(@Req() req: express.Request, @Query() filters: NotificationFiltersDto) {
+  async findAll(
+    @Req() req: express.Request,
+    @Query() filters: NotificationFiltersDto,
+  ) {
     const userId = (req.user as Record<string, unknown>)['id'] as string;
-    const { page = 1, limit = 10, ...filterOptions } = filters;
-    
+    const { page = 1, limit = 10, workspaceId, ...filterOptions } = filters;
     const result = await this.notificationsService.findByUser(
       userId,
       page,
       limit,
+      workspaceId,
     );
 
     // Apply additional filters if needed
@@ -49,7 +52,7 @@ export class NotificationsController {
       notifications = notifications.filter(
         (n) => n.type === filterOptions.type,
       );
-    } 
+    }
     if (filterOptions.isRead !== undefined) {
       notifications = notifications.filter(
         (n) => n.isRead === filterOptions.isRead,
@@ -76,10 +79,15 @@ export class NotificationsController {
     description: 'Unread count retrieved successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getUnreadCount(@Req() req: express.Request) {
+  async getUnreadCount(
+    @Req() req: express.Request,
+    @Query('workspaceId') workspaceId?: string,
+  ) {
     const userId = (req.user as Record<string, unknown>)['id'] as string;
-    const count = await this.notificationsService.getUnreadCount(userId);
-    
+    const count = await this.notificationsService.getUnreadCount(
+      userId,
+      workspaceId,
+    );
     return { count };
   }
 
@@ -97,22 +105,26 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark all notifications as read' })
   @ApiResponse({ status: 200, description: 'All notifications marked as read' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async markAllAsRead(@Req() req: express.Request) {
+  async markAllAsRead(
+    @Req() req: express.Request,
+    @Query('workspaceId') workspaceId?: string,
+  ) {
     const userId = (req.user as Record<string, unknown>)['id'] as string;
-    await this.notificationsService.markAllAsRead(userId);
-    
+    await this.notificationsService.markAllAsRead(userId, workspaceId);
     return { message: 'All notifications marked as read' };
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete notification' })
-  @ApiResponse({ status: 200, description: 'Notification deleted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Notification deleted successfully',
+  })
   @ApiResponse({ status: 404, description: 'Notification not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async delete(@Param('id') id: string, @Req() req: express.Request) {
     const userId = (req.user as Record<string, unknown>)['id'] as string;
     await this.notificationsService.delete(id, userId);
-    
     return { message: 'Notification deleted successfully' };
   }
 }

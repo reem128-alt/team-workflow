@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from '../entities/role.entity';
@@ -199,14 +204,14 @@ export class RolesService {
       .getCount();
 
     if (memberCount > 0) {
-      throw new Error(
+      throw new ConflictException(
         `Cannot delete role. It is currently assigned to ${memberCount} workspace member(s). Please reassign or remove these members first.`,
       );
     }
 
     // For system roles, prevent deletion
     if (role.is_system) {
-      throw new Error(
+      throw new BadRequestException(
         'Cannot delete system roles. These are predefined roles required for the system to function.',
       );
     }

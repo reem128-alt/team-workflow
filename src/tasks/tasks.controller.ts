@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -16,9 +17,11 @@ import {
   ApiBearerAuth,
   ApiQuery,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { TasksService, TaskWithCleanComments } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { ChangeStatusDto } from './dto/change-status.dto';
 import { TaskFiltersDto } from './dto/task-filters.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { TaskStatus, TaskPriority } from '../entities/task.entity';
@@ -115,6 +118,21 @@ export class TasksController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   update(@Param('id') id: string, @Body() updateTaskDto: UpdateTaskDto) {
     return this.tasksService.update(id, updateTaskDto);
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Change task status' })
+  @ApiResponse({ status: 200, description: 'Task status changed successfully' })
+  @ApiResponse({ status: 404, description: 'Task not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 400, description: 'Invalid status value' })
+  changeStatus(
+    @Param('id') id: string,
+    @Body() changeStatusDto: ChangeStatusDto,
+    @Req() req: Request,
+  ) {
+    const user = req.user as { id: string; name: string; email: string };
+    return this.tasksService.changeStatus(id, changeStatusDto.status, user);
   }
 
   @Delete(':id')

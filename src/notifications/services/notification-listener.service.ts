@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { NotificationsService } from './notifications.service';
+import { NotificationsGateway } from '../gateways/notifications.gateway';
 import { NotificationType } from '../enums/notification-type.enum';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class NotificationListenerService implements OnModuleInit {
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly notificationsGateway: NotificationsGateway,
   ) {}
 
   onModuleInit() {
@@ -86,6 +88,20 @@ export class NotificationListenerService implements OnModuleInit {
       );
     });
 
+    this.eventEmitter.on('task.created', (data: unknown) => {
+      void this.handleTaskCreated(
+        data as {
+          task: {
+            id: string;
+            title: string;
+            workspaceId: string;
+            assigned_user_id: string;
+          };
+          createdBy: { id: string; name: string };
+        },
+      );
+    });
+
     this.eventEmitter.on('task.status_changed', (data: unknown) => {
       void this.handleTaskStatusChanged(
         data as {
@@ -99,6 +115,50 @@ export class NotificationListenerService implements OnModuleInit {
           oldStatus: string;
           newStatus: string;
           changedBy: { id: string; name: string };
+        },
+      );
+    });
+
+    // Board events
+    this.eventEmitter.on('board.created', (data: unknown) => {
+      console.log('Received board.created event:', data);
+      void this.handleBoardCreated(
+        data as {
+          board: {
+            id: string;
+            name: string;
+            workspaceId: string;
+          };
+          workspace: { id: string; name: string };
+          createdBy: { id: string; name: string };
+        },
+      );
+    });
+
+    this.eventEmitter.on('board.updated', (data: unknown) => {
+      void this.handleBoardUpdated(
+        data as {
+          board: {
+            id: string;
+            name: string;
+            workspaceId: string;
+          };
+          workspace: { id: string; name: string };
+          updatedBy: { id: string; name: string };
+        },
+      );
+    });
+
+    this.eventEmitter.on('board.deleted', (data: unknown) => {
+      void this.handleBoardDeleted(
+        data as {
+          board: {
+            id: string;
+            name: string;
+            workspaceId: string;
+          };
+          workspace: { id: string; name: string };
+          deletedBy: { id: string; name: string };
         },
       );
     });
@@ -139,13 +199,21 @@ export class NotificationListenerService implements OnModuleInit {
       userId: data.invitation.email, // Will resolve to user ID
       type: NotificationType.INVITATION_CREATED,
       title: 'New Workspace Invitation',
-      message: `You've been invited to join "${data.workspace.name}"`,
+      message: `You have been invited to join workspace "${data.workspace.name}" by ${data.invitedBy.name}`,
       data: {
         invitationId: data.invitation.id,
         workspaceId: data.workspace.id,
+        workspaceName: data.workspace.name,
         invitedBy: data.invitedBy.name,
       },
+      workspaceId: data.workspace.id,
     });
+
+    if (notification) {
+      // Note: This uses email as userId, will need to resolve to actual user ID
+      // For now, we'll skip WebSocket sending for invitations
+      // this.notificationsGateway.sendToUser(data.invitation.email, notification);
+    }
 
     if (notification) {
       this.sendEmailNotification(notification, data.invitation.email);
@@ -165,13 +233,22 @@ export class NotificationListenerService implements OnModuleInit {
       userId: data.invitation.invitedById,
       type: NotificationType.INVITATION_ACCEPTED,
       title: 'Invitation Accepted',
-      message: `${data.user.name} accepted your invitation to join "${data.workspace.name}"`,
+      message: `${data.user.name} has accepted your invitation to join "${data.workspace.name}"`,
       data: {
         invitationId: data.invitation.id,
         workspaceId: data.workspace.id,
-        userId: data.user.id,
+        workspaceName: data.workspace.name,
+        userName: data.user.name,
       },
+      workspaceId: data.workspace.id,
     });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(
+        data.invitation.invitedById,
+        notification,
+      );
+    }
 
     if (notification) {
       this.sendEmailNotification(notification, data.invitation.invitedBy.email);
@@ -191,13 +268,22 @@ export class NotificationListenerService implements OnModuleInit {
       userId: data.invitation.invitedById,
       type: NotificationType.INVITATION_DECLINED,
       title: 'Invitation Declined',
-      message: `${data.user.name} declined your invitation to join "${data.workspace.name}"`,
+      message: `${data.user.name} has declined your invitation to join "${data.workspace.name}"`,
       data: {
         invitationId: data.invitation.id,
         workspaceId: data.workspace.id,
-        userId: data.user.id,
+        workspaceName: data.workspace.name,
+        userName: data.user.name,
       },
+      workspaceId: data.workspace.id,
     });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(
+        data.invitation.invitedById,
+        notification,
+      );
+    }
 
     if (notification) {
       this.sendEmailNotification(notification, data.invitation.invitedBy.email);
@@ -226,9 +312,14 @@ export class NotificationListenerService implements OnModuleInit {
         workspaceId: data.task.workspaceId,
         assignedBy: data.assignedBy.name,
       },
+      workspaceId: data.task.workspaceId,
     });
 
     if (notification) {
+      this.notificationsGateway.sendToUser(
+        data.task.assigned_user_id,
+        notification,
+      );
       this.sendEmailNotification(notification, data.task.assignedUser.email);
     }
   }
@@ -260,9 +351,14 @@ export class NotificationListenerService implements OnModuleInit {
           commentId: data.comment.id,
           commentedBy: data.commentedBy.name,
         },
+        workspaceId: data.task.workspaceId,
       });
 
       if (notification) {
+        this.notificationsGateway.sendToUser(
+          data.task.assigned_user_id,
+          notification,
+        );
         this.sendEmailNotification(notification, data.task.assignedUser.email);
       }
     }
@@ -280,7 +376,27 @@ export class NotificationListenerService implements OnModuleInit {
     newStatus: string;
     changedBy: { id: string; name: string };
   }) {
-    // Notify task assigner (if not the changer)
+    // Notify the person who changed the status
+    const notification1 = await this.notificationsService.create({
+      userId: data.changedBy.id,
+      type: NotificationType.TASK_STATUS_CHANGED,
+      title: 'Task Status Changed',
+      message: `Task "${data.task.title}" status changed from ${data.oldStatus} to ${data.newStatus}`,
+      data: {
+        taskId: data.task.id,
+        workspaceId: data.task.workspaceId,
+        oldStatus: data.oldStatus,
+        newStatus: data.newStatus,
+        changedBy: data.changedBy.name,
+      },
+      workspaceId: data.task.workspaceId,
+    });
+
+    if (notification1) {
+      this.notificationsGateway.sendToUser(data.changedBy.id, notification1);
+    }
+
+    // Also notify the assigned user (if different from the changer)
     if (
       data.task.assigned_user_id &&
       data.task.assigned_user_id !== data.changedBy.id
@@ -297,11 +413,139 @@ export class NotificationListenerService implements OnModuleInit {
           newStatus: data.newStatus,
           changedBy: data.changedBy.name,
         },
+        workspaceId: data.task.workspaceId,
+      });
+
+      if (notification && data.task.assignedUser) {
+        this.sendEmailNotification(notification, data.task.assignedUser.email);
+        this.notificationsGateway.sendToUser(
+          data.task.assigned_user_id,
+          notification,
+        );
+      }
+    }
+  }
+
+  private async handleTaskCreated(data: {
+    task: {
+      id: string;
+      title: string;
+      workspaceId: string;
+      assigned_user_id: string;
+    };
+    createdBy: { id: string; name: string };
+  }) {
+    // Notify assigned user (if not the creator)
+    if (
+      data.task.assigned_user_id &&
+      data.task.assigned_user_id !== data.createdBy.id
+    ) {
+      const notification = await this.notificationsService.create({
+        userId: data.task.assigned_user_id,
+        type: NotificationType.TASK_ASSIGNED,
+        title: 'New Task Assigned',
+        message: `You have been assigned a new task: "${data.task.title}"`,
+        data: {
+          taskId: data.task.id,
+          workspaceId: data.task.workspaceId,
+          assignedBy: data.createdBy.name,
+        },
+        workspaceId: data.task.workspaceId,
       });
 
       if (notification) {
-        this.sendEmailNotification(notification, data.task.assignedUser.email);
+        // Send real-time notification
+        this.notificationsGateway.sendToUser(
+          data.task.assigned_user_id,
+          notification,
+        );
+        // Email notification would require fetching user email
+        // this.sendEmailNotification(notification, userEmail);
       }
+    }
+  }
+
+  private async handleBoardCreated(data: {
+    board: {
+      id: string;
+      name: string;
+      workspaceId: string;
+    };
+    workspace: { id: string; name: string };
+    createdBy: { id: string; name: string };
+  }) {
+    const notification = await this.notificationsService.create({
+      userId: data.createdBy.id,
+      type: NotificationType.BOARD_CREATED,
+      title: 'Board Created',
+      message: `Board "${data.board.name}" has been created in workspace "${data.workspace.name}"`,
+      data: {
+        boardId: data.board.id,
+        boardName: data.board.name,
+        workspaceId: data.workspace.id,
+        workspaceName: data.workspace.name,
+      },
+      workspaceId: data.workspace.id,
+    });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(data.createdBy.id, notification);
+    }
+  }
+
+  private async handleBoardUpdated(data: {
+    board: {
+      id: string;
+      name: string;
+      workspaceId: string;
+    };
+    workspace: { id: string; name: string };
+    updatedBy: { id: string; name: string };
+  }) {
+    const notification = await this.notificationsService.create({
+      userId: data.updatedBy.id,
+      type: NotificationType.BOARD_UPDATED,
+      title: 'Board Updated',
+      message: `Board "${data.board.name}" has been updated in workspace "${data.workspace.name}"`,
+      data: {
+        boardId: data.board.id,
+        boardName: data.board.name,
+        workspaceId: data.workspace.id,
+        workspaceName: data.workspace.name,
+      },
+      workspaceId: data.workspace.id,
+    });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(data.updatedBy.id, notification);
+    }
+  }
+
+  private async handleBoardDeleted(data: {
+    board: {
+      id: string;
+      name: string;
+      workspaceId: string;
+    };
+    workspace: { id: string; name: string };
+    deletedBy: { id: string; name: string };
+  }) {
+    const notification = await this.notificationsService.create({
+      userId: data.deletedBy.id,
+      type: NotificationType.BOARD_DELETED,
+      title: 'Board Deleted',
+      message: `Board "${data.board.name}" has been deleted from workspace "${data.workspace.name}"`,
+      data: {
+        boardId: data.board.id,
+        boardName: data.board.name,
+        workspaceId: data.workspace.id,
+        workspaceName: data.workspace.name,
+      },
+      workspaceId: data.workspace.id,
+    });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(data.deletedBy.id, notification);
     }
   }
 
@@ -309,7 +553,7 @@ export class NotificationListenerService implements OnModuleInit {
     workspace: { id: string; name: string };
     user: { id: string; name: string };
   }) {
-    await this.notificationsService.create({
+    const notification = await this.notificationsService.create({
       userId: data.user.id,
       type: NotificationType.WORKSPACE_CREATED,
       title: 'Workspace Created',
@@ -317,7 +561,12 @@ export class NotificationListenerService implements OnModuleInit {
       data: {
         workspaceId: data.workspace.id,
       },
+      workspaceId: data.workspace.id,
     });
+
+    if (notification) {
+      this.notificationsGateway.sendToUser(data.user.id, notification);
+    }
   }
 
   private handleWorkspaceMemberJoined(data: {

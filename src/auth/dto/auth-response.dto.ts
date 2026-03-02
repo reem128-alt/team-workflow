@@ -36,6 +36,7 @@ export class AuthResponse {
     id: string;
     email: string;
     name: string;
+    photo?: string;
     isSuperAdmin: boolean;
     role?: {
       id: string;
